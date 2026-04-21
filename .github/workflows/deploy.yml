@@ -1,0 +1,58 @@
+# 將 Vite 靜態網站部署至 GitHub Pages 的工作流程
+name: Deploy Vite site to Pages
+
+on:
+  # 只要把 code 推送到 main (或 master) 分支，就會觸發這個腳本自動打包
+  push:
+    branches: ["main", "master"]
+  # 你也可以手動從 GitHub Actions 頁面點擊觸發
+  workflow_dispatch:
+
+# 設定 GitHub Pages 所需的權限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 設定同時只有一個部署工作會在進行
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  # 第一階段：構建 (Build)
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (抓取最新程式碼)
+        uses: actions/checkout@v4
+
+      - name: Setup Node (準備 Node.js 環境)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies (安裝套件)
+        run: npm ci
+
+      - name: Build (打包網站內容)
+        run: npm run build
+
+      - name: Upload artifact (上傳打包產生的靜態網頁檔案)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  # 第二階段：部署 (Deploy)
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    name: Deploy
+    steps:
+      - name: Deploy to GitHub Pages (發布到 Pages)
+        id: deployment
+        uses: actions/deploy-pages@v4

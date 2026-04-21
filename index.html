@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wafer Map Interactive Analyzer</title>
+    
+  </head>
+  <body>
+    <div class="app-header">
+      <div>
+        <h1>Wafer Map Interactive Analyzer</h1>
+        <p style="margin: 0; color: #b8c4ff; font-size: 0.9rem;">
+          上傳 Excel 格式的 wafer bin map，利用拖曳框選即可建立 frame，系統會計算 yield、bin 分布，並提供報表。
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="exportReport">擴展選框報表</button>
+        <button id="exportManualReport" class="secondary">逐一選框報表</button>
+      </div>
+    </div>
+    <div class="app">
+      <div class="panel">
+        <h2>資料來源</h2>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" />
+        <div style="margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+          <button id="setOriginBtn" class="secondary" style="display: none; padding: 0.3rem 0.6rem; font-size: 0.8rem;">🎯 設定資料起始點</button>
+          <span id="axisDetectionStatus" style="font-size: 0.8rem; color: #a7b5ff;"></span>
+        </div>
+        <div class="notice">
+          僅支援 Excel wafer bin map，請提供每個格對應 bin 代碼，空白代表無 die。
+        </div>
+
+        <label>選框 Frame 尺寸與方向設定</label>
+        <div class="controls">
+          <div>
+            <small>寬度 (cols)</small>
+            <input type="number" id="frameWidth" min="1" value="0" />
+          </div>
+          <div>
+            <small>高度 (rows)</small>
+            <input type="number" id="frameHeight" min="1" value="0" />
+          </div>
+        </div>
+        <div style="margin-top: 0.6rem; display: flex; align-items: center; gap: 0.4rem;">
+          <input type="checkbox" id="lockFrameSize" />
+          <label for="lockFrameSize" style="margin: 0; color: #f4f4f6;">鎖定尺寸 (拖曳決定方向)</label>
+        </div>
+        <div class="notice">
+          按下滑鼠左鍵拖曳建立 frame（矩形），釋放後自動計算 frame 尺寸與 yield。
+        </div>
+        <div class="notice">
+          選擇「擴展選框」可依框選範圍平鋪整片框架；「逐一選框」則可連續建立多個自訂 frame。
+        </div>
+        <div class="controls">
+          <button id="expandMode">擴展選框</button>
+          <button id="singleMode">逐一選框</button>
+          <button id="clearFrames" class="secondary">清除所有 frame</button>
+        </div>
+
+        <label for="layoutSelect">擴展選框版型</label>
+        <div class="controls">
+          <select id="layoutSelect">
+            <option value="">（目前尚未儲存）</option>
+          </select>
+        </div>
+        <div class="controls">
+          <button id="saveLayout">儲存目前框架</button>
+          <button id="exportLayouts" class="secondary">匯出版型</button>
+          <button id="importLayouts" class="secondary">匯入版型</button>
+          <input
+            type="file"
+            id="importLayoutsFile"
+            accept=".json"
+            style="display: none"
+          />
+        </div>
+
+        <label>版型管理</label>
+        <div class="controls">
+          <select id="layoutManagerSelect">
+            <option value="">請選擇要管理的版型...</option>
+          </select>
+        </div>
+        <div id="layoutManagerDetail" style="display: none; border: 1px solid #242a3f; border-radius: 6px; padding: 0.75rem; background: #0f1320; margin-top: 0.5rem;">
+          <div style="font-size: 0.85rem; color: #f4f4f6; margin-bottom: 0.5rem;">
+            <div><strong>版型名稱：</strong><span id="layoutManagerName"></span></div>
+            <div style="margin-top: 0.3rem; color: #8e9ac5; font-size: 0.8rem;">
+              <span id="layoutManagerInfo"></span>
+            </div>
+          </div>
+          <div class="controls" style="margin-top: 0.5rem;">
+            <button id="deleteLayoutBtn" class="secondary">刪除此版型</button>
+          </div>
+        </div>
+
+        <div class="stats" id="waferStats">
+          <!-- Stats injected -->
+        </div>
+      </div>
+
+      <div class="right-panel">
+        <div class="tabs-header">
+          <button class="tab-btn active" data-tab="tab-wafer">Wafer Map 視圖</button>
+          <button class="tab-btn" data-tab="tab-analysis">圖表分析視圖</button>
+        </div>
+
+        <div id="tab-wafer" class="tab-content active">
+          <div class="canvas-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.8rem;">
+              <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
+                <h2 style="margin: 0;">Wafer Map</h2>
+                <div class="notice" style="margin: 0; padding: 0.3rem 0.6rem; background: #20263a; border-radius: 4px; font-size: 0.85rem; color: #a7b5ff;">
+                  💡 使用滑鼠<strong>滾輪縮放</strong>、左鍵長按拖曳平移，<strong>雙擊</strong>恢復預設大小
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <label for="rotateMap" style="margin: 0; font-size: 0.85rem; color: #b8c4ff;">旋轉：</label>
+                <select id="rotateMap" style="min-width: 100px; padding: 0.4rem; border-radius: 6px; border: 1px solid #353c55; background: #0f1320; color: inherit;">
+                  <option value="0">0°</option>
+                  <option value="90">90°</option>
+                  <option value="180">180°</option>
+                  <option value="270">270°</option>
+                </select>
+              </div>
+            </div>
+            <canvas id="waferCanvas" width="600" height="600"></canvas>
+          </div>
+        </div>
+
+        <div id="tab-analysis" class="tab-content">
+          <div class="panel">
+            <div style="display: flex; justify-content: flex-start; align-items: center; gap: 2.5rem; flex-wrap: wrap;">
+              <h2 style="margin: 0;">分析視圖</h2>
+              <div class="chart-controls" style="margin: 0;">
+                <div style="display: flex; gap: 0.8rem; align-items: center;">
+                  <label for="binFocus" style="margin: 0; font-weight: 600; color: #a7b5ff;">Bin 觀察</label>
+                  <select id="binFocus" style="min-width: 150px; cursor: pointer;">
+                    <option value="__yield__">Yield (Pass)</option>
+                  </select>
+                  <span class="notice" style="margin: 0; opacity: 0.7; font-size: 0.75rem;">(鍵盤 ← → 可快速切換)</span>
+                </div>
+              </div>
+            </div>
+            <div class="charts">
+              <div id="frameYieldChart"></div>
+              <div id="frameBinChart"></div>
+            </div>
+            <h3 style="margin-top: 1rem;">Bin Legend</h3>
+            <div class="legend" id="binLegend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
